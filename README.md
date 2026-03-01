@@ -1,8 +1,8 @@
 ---
 title: Eye Disease Classifier
-emoji: ":eyes:"
+emoji: "👁️"
 colorFrom: blue
-colorTo: teal
+colorTo: indigo
 sdk: docker
 app_port: 7860
 pinned: false
