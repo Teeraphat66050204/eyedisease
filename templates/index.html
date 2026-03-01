@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Eye Disease Detection</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo"></div>
+      <div class="brand-text">
+        <div class="brand-title">EDD</div>
+        <div class="brand-subtitle">Eye Disease Detection</div>
+      </div>
+    </div>
+    <a class="top-link" href="/models">Model Catalog</a>
+  </header>
+
+  <main class="container">
+    <section class="card">
+      <h1>Analyze Eye Images for Disease Detection</h1>
+      <p class="subtitle">Upload an image and choose a model to detect cataract, diabetic retinopathy, glaucoma, or normal eye conditions.</p>
+
+      <form id="predictForm" class="controls">
+        <div class="model-picker">
+          <div class="model-picker-head">
+            <label>Choose Model</label>
+            <div id="selectedModelLabel" class="selected-model-label"></div>
+          </div>
+          <input id="modelSelect" name="model" type="hidden" value="{{ default_model }}" />
+
+          {% for group in model_groups %}
+            <div class="model-group">
+              <div class="model-group-title">{{ group.title }}</div>
+              <div class="model-group-subtitle">{{ group.description }}</div>
+              <div class="model-cards">
+                {% for m in group.models %}
+                  <button
+                    type="button"
+                    class="model-card{% if m.id == default_model %} is-active{% endif %}{% if not m.available %} is-disabled{% endif %}"
+                    data-model-id="{{ m.id }}"
+                    data-model-name="{{ m.name }}"
+                    data-model-group="{{ group.title }}"
+                    {% if not m.available %}disabled{% endif %}
+                  >
+                    <div class="model-card-name">{{ m.name }}</div>
+                    <div class="model-card-meta">{{ group.id | replace("_", "/") }}</div>
+                  </button>
+                {% endfor %}
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+
+        <div class="row">
+          <label for="imageInput">Image</label>
+          <input id="imageInput" name="image" type="file" accept="image/*" />
+        </div>
+
+        <div class="actions">
+          <button type="button" class="btn" id="selectBtn">Select Image</button>
+          <button type="submit" class="btn btn-primary" id="predictBtn" disabled>Predict</button>
+        </div>
+      </form>
+
+      <div class="grid">
+        <div class="panel">
+          <div class="panel-title">Preview</div>
+          <div class="preview">
+            <img id="previewImg" alt="Preview" />
+            <div id="previewHint" class="hint">No image selected yet</div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-title">Result</div>
+          <div class="result">
+            <div class="meta" id="metaText">-</div>
+            <div class="pred" id="predText">Upload an image to predict.</div>
+            <div class="conf" id="confText"></div>
+
+            <div class="prob-table" id="probTable" hidden></div>
+            <div class="error" id="errorBox" hidden></div>
+          </div>
+        </div>
+
+        <div class="recent">
+          <div class="recent-title">Recent Uploads</div>
+          <div class="recent-grid" id="recentGrid"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

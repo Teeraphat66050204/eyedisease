@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Model Catalog</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo"></div>
+      <div class="brand-text">
+        <div class="brand-title">EDD</div>
+        <div class="brand-subtitle">Model Catalog</div>
+      </div>
+    </div>
+    <a class="top-link" href="/">Back to Predictor</a>
+  </header>
+
+  <main class="container">
+    <section class="card">
+      <h1>Model Catalog</h1>
+      <p class="subtitle">Available model files grouped by train/test split.</p>
+
+      <div class="catalog-grid">
+        {% for group in model_groups %}
+          <article class="catalog-card">
+            <h2>{{ group.title }}</h2>
+            <p>{{ group.description }}</p>
+            <div class="catalog-list">
+              {% for m in group.models %}
+                <div class="catalog-item{% if not m.available %} is-missing{% endif %}">
+                  <div class="catalog-main">
+                    <strong>{{ m.name }}</strong>
+                    <span>{{ m.file }}</span>
+                  </div>
+                  <div class="catalog-status">{% if m.available %}Ready{% else %}Missing{% endif %}</div>
+                </div>
+              {% endfor %}
+            </div>
+          </article>
+        {% endfor %}
+      </div>
+    </section>
+  </main>
+</body>
+</html>
