@@ -211,6 +211,9 @@ def get_model_groups_for_view():
     return groups
 
 def get_default_model_id():
+    for model_id, meta in MODEL_REGISTRY.items():
+        if os.path.exists(meta["path"]):
+            return model_id
     return next(iter(MODEL_REGISTRY.keys()), "")
 
 @app.get("/")

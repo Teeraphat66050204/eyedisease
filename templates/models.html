@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Model Catalog</title>
+  <title>รายการโมเดล</title>
   <link rel="stylesheet" href="/static/style.css" />
 </head>
 <body>
@@ -15,13 +15,14 @@
         <div class="brand-subtitle">Model Catalog</div>
       </div>
     </div>
-    <a class="top-link" href="/">Back to Predictor</a>
+    <a class="top-link" href="/">กลับหน้าคัดกรอง</a>
   </header>
 
   <main class="container">
     <section class="card">
-      <h1>Model Catalog</h1>
-      <p class="subtitle">Available model files grouped by train/test split.</p>
+      <p class="eyebrow">Model Catalog</p>
+      <h1>รายการโมเดลที่พร้อมใช้งาน</h1>
+      <p class="subtitle">หน้า predictor จะเลือกโมเดลแนะนำให้เป็นค่าเริ่มต้น และคุณสามารถกลับไปเปลี่ยนโมเดลได้จากส่วน Advanced</p>
 
       <div class="catalog-grid">
         {% for group in model_groups %}
@@ -35,7 +36,7 @@
                     <strong>{{ m.name }}</strong>
                     <span>{{ m.file }}</span>
                   </div>
-                  <div class="catalog-status">{% if m.available %}Ready{% else %}Missing{% endif %}</div>
+                  <div class="catalog-status">{% if m.available %}พร้อมใช้{% else %}ไม่พบไฟล์{% endif %}</div>
                 </div>
               {% endfor %}
             </div>

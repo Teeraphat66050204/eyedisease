@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Eye Disease Detection</title>
+  <title>คัดกรองโรคตาเบื้องต้น</title>
   <link rel="stylesheet" href="/static/style.css" />
 </head>
 <body>
@@ -12,82 +12,98 @@
       <div class="logo"></div>
       <div class="brand-text">
         <div class="brand-title">EDD</div>
-        <div class="brand-subtitle">Eye Disease Detection</div>
+        <div class="brand-subtitle">Eye Disease Detection Demo</div>
       </div>
     </div>
-    <a class="top-link" href="/models">Model Catalog</a>
+    <a class="top-link" href="/models">ดูรายการโมเดล</a>
   </header>
 
   <main class="container">
     <section class="card">
-      <h1>Analyze Eye Images for Disease Detection</h1>
-      <p class="subtitle">Upload an image and choose a model to detect cataract, diabetic retinopathy, glaucoma, or normal eye conditions.</p>
+      <p class="eyebrow">Eye Disease Detection</p>
+      <h1>คัดกรองภาพดวงตาเบื้องต้น</h1>
+      <p class="subtitle">อัปโหลดภาพดวงตาหรือเลือกจากรายการล่าสุด ระบบจะประเมินความเป็นไปได้ของต้อกระจก เบาหวานขึ้นจอประสาทตา ต้อหิน หรือดวงตาปกติ เพื่อใช้ในการสาธิตและคัดกรองเบื้องต้น</p>
 
       <form id="predictForm" class="controls">
+        <div class="upload-field">
+          <div class="section-head">
+            <label for="imageInput">ภาพสำหรับวิเคราะห์</label>
+            <div id="fileStatus" class="field-status">ยังไม่ได้เลือกไฟล์</div>
+          </div>
+          <input id="imageInput" class="upload-input" name="image" type="file" accept="image/*" />
+          <button type="button" class="upload-dropzone" id="selectBtn">
+            <span class="upload-step">Step 1</span>
+            <strong>เลือกภาพดวงตา</strong>
+            <span class="upload-help">รองรับ JPG, PNG, WEBP หรือเลือกจากส่วนภาพล่าสุดด้านล่าง</span>
+          </button>
+        </div>
+
         <div class="model-picker">
           <div class="model-picker-head">
-            <label>Choose Model</label>
+            <div class="model-copy">
+              <label for="modelSelect">โมเดลที่ใช้วิเคราะห์</label>
+              <div class="model-helper">ระบบเลือกโมเดลแนะนำให้อัตโนมัติ คุณสามารถเปิดส่วน Advanced เพื่อเปลี่ยนโมเดลและเปรียบเทียบผลลัพธ์ได้</div>
+            </div>
             <div id="selectedModelLabel" class="selected-model-label"></div>
           </div>
           <input id="modelSelect" name="model" type="hidden" value="{{ default_model }}" />
 
-          {% for group in model_groups %}
-            <div class="model-group">
-              <div class="model-group-title">{{ group.title }}</div>
-              <div class="model-group-subtitle">{{ group.description }}</div>
-              <div class="model-cards">
-                {% for m in group.models %}
-                  <button
-                    type="button"
-                    class="model-card{% if m.id == default_model %} is-active{% endif %}{% if not m.available %} is-disabled{% endif %}"
-                    data-model-id="{{ m.id }}"
-                    data-model-name="{{ m.name }}"
-                    data-model-group="{{ group.title }}"
-                    {% if not m.available %}disabled{% endif %}
-                  >
-                    <div class="model-card-name">{{ m.name }}</div>
-                    <div class="model-card-meta">{{ group.id | replace("_", "/") }}</div>
-                  </button>
-                {% endfor %}
+          <details class="advanced-models">
+            <summary>Advanced: เปลี่ยนโมเดล</summary>
+            {% for group in model_groups %}
+              <div class="model-group">
+                <div class="model-group-title">{{ group.title }}</div>
+                <div class="model-group-subtitle">{{ group.description }}</div>
+                <div class="model-cards">
+                  {% for m in group.models %}
+                    <button
+                      type="button"
+                      class="model-card{% if m.id == default_model %} is-active{% endif %}{% if not m.available %} is-disabled{% endif %}"
+                      data-model-id="{{ m.id }}"
+                      data-model-name="{{ m.name }}"
+                      data-model-group="{{ group.title }}"
+                      aria-pressed="{% if m.id == default_model %}true{% else %}false{% endif %}"
+                      {% if not m.available %}disabled{% endif %}
+                    >
+                      <div class="model-card-name">{{ m.name }}</div>
+                      <div class="model-card-meta">{{ group.id | replace("_", "/") }}</div>
+                    </button>
+                  {% endfor %}
+                </div>
               </div>
-            </div>
-          {% endfor %}
-        </div>
-
-        <div class="row">
-          <label for="imageInput">Image</label>
-          <input id="imageInput" name="image" type="file" accept="image/*" />
+            {% endfor %}
+          </details>
         </div>
 
         <div class="actions">
-          <button type="button" class="btn" id="selectBtn">Select Image</button>
-          <button type="submit" class="btn btn-primary" id="predictBtn" disabled>Predict</button>
+          <button type="submit" class="btn btn-primary" id="predictBtn" disabled>เริ่มวิเคราะห์</button>
         </div>
       </form>
 
       <div class="grid">
         <div class="panel">
-          <div class="panel-title">Preview</div>
+          <div class="panel-title">ภาพตัวอย่าง</div>
           <div class="preview">
-            <img id="previewImg" alt="Preview" />
-            <div id="previewHint" class="hint">No image selected yet</div>
+            <img id="previewImg" alt="ภาพตัวอย่างที่เลือก" />
+            <div id="previewHint" class="hint">ยังไม่ได้เลือกภาพ</div>
           </div>
         </div>
 
         <div class="panel">
-          <div class="panel-title">Result</div>
-          <div class="result">
-            <div class="meta" id="metaText">-</div>
-            <div class="pred" id="predText">Upload an image to predict.</div>
+          <div class="panel-title">ผลการคัดกรอง</div>
+          <div class="result" aria-live="polite">
+            <div class="meta" id="metaText">โมเดลที่ใช้จะแสดงหลังเริ่มวิเคราะห์</div>
+            <div class="pred" id="predText">ยังไม่มีผลการวิเคราะห์</div>
             <div class="conf" id="confText"></div>
+            <div class="result-note">ผลลัพธ์นี้ใช้เพื่อการสาธิตและคัดกรองเบื้องต้นเท่านั้น ไม่ใช่การวินิจฉัยทางการแพทย์</div>
 
             <div class="prob-table" id="probTable" hidden></div>
-            <div class="error" id="errorBox" hidden></div>
+            <div class="error" id="errorBox" hidden role="alert"></div>
           </div>
         </div>
 
         <div class="recent">
-          <div class="recent-title">Recent Uploads</div>
+          <div class="recent-title">ภาพล่าสุด</div>
           <div class="recent-grid" id="recentGrid"></div>
         </div>
       </div>

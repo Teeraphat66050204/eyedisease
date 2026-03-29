@@ -5,6 +5,7 @@ const selectedModelLabel = document.getElementById("selectedModelLabel");
 const modelCards = document.querySelectorAll(".model-card");
 const selectBtn = document.getElementById("selectBtn");
 const predictBtn = document.getElementById("predictBtn");
+const fileStatus = document.getElementById("fileStatus");
 
 const previewImg = document.getElementById("previewImg");
 const previewHint = document.getElementById("previewHint");
@@ -16,19 +17,98 @@ const errorBox = document.getElementById("errorBox");
 const metaText = document.getElementById("metaText");
 const recentGrid = document.getElementById("recentGrid");
 
-let selectedRecentUrl = "";
-let selectedRecentFilename = "";
-
-const classLabelsTh = {
-  cataract: "ต้อกระจก",
-  diabetic_retinopathy: "เบาหวานขึ้นจอประสาทตา",
-  glaucoma: "ต้อหิน",
-  normal: "ปกติ",
+const UI_TEXT = {
+  idleMeta: "โมเดลที่ใช้จะแสดงหลังเริ่มวิเคราะห์",
+  idleResult: "ยังไม่มีผลการวิเคราะห์",
+  idleFile: "ยังไม่ได้เลือกไฟล์",
+  readyUpload: "พร้อมวิเคราะห์ภาพที่เลือก",
+  readyRecent: "พร้อมวิเคราะห์ภาพจากรายการล่าสุด",
+  loading: "กำลังวิเคราะห์...",
+  predict: "เริ่มวิเคราะห์",
+  predicting: "กำลังวิเคราะห์",
+  emptyRecent: "ยังไม่มีภาพล่าสุด",
 };
 
-function withThaiLabel(className) {
-  const th = classLabelsTh[className];
-  return th ? `${className} (${th})` : className;
+const classLabels = {
+  cataract: { th: "ต้อกระจก", en: "Cataract" },
+  diabetic_retinopathy: { th: "เบาหวานขึ้นจอประสาทตา", en: "Diabetic Retinopathy" },
+  glaucoma: { th: "ต้อหิน", en: "Glaucoma" },
+  normal: { th: "ปกติ", en: "Normal" },
+};
+
+let selectedRecentUrl = "";
+let selectedRecentFilename = "";
+let previewObjectUrl = "";
+
+function formatClassLabel(className) {
+  const entry = classLabels[className];
+  if (!entry) return className;
+  return `${entry.th} (${entry.en})`;
+}
+
+function translateErrorMessage(message) {
+  const knownErrors = {
+    "No image uploaded": "ไม่พบภาพที่อัปโหลด",
+    "Empty file": "ไฟล์ภาพว่างหรืออ่านไม่ได้",
+    "Unknown model": "ไม่พบโมเดลที่เลือก",
+    "Prediction failed": "วิเคราะห์ภาพไม่สำเร็จ",
+    "Cannot load recent images": "โหลดภาพล่าสุดไม่สำเร็จ",
+    "Cannot delete image": "ลบภาพไม่สำเร็จ",
+    "Invalid filename": "ชื่อไฟล์ไม่ถูกต้อง",
+    "File not found": "ไม่พบไฟล์ภาพ",
+  };
+
+  return knownErrors[message] || message;
+}
+
+function getActiveModelCard() {
+  return document.querySelector(".model-card.is-active");
+}
+
+function buildModelSummary(card) {
+  if (!card) return UI_TEXT.idleMeta;
+  const name = card.dataset.modelName || card.dataset.modelId || "-";
+  const group = card.dataset.modelGroup || "";
+  return `โมเดลที่เลือก: ${name}${group ? ` • ${group}` : ""}`;
+}
+
+function updateFileStatus(text) {
+  if (fileStatus) {
+    fileStatus.textContent = text;
+  }
+}
+
+function setIdleResult() {
+  metaText.textContent = UI_TEXT.idleMeta;
+  predText.textContent = UI_TEXT.idleResult;
+  confText.textContent = "";
+  probTable.hidden = true;
+  probTable.innerHTML = "";
+}
+
+function setReadyState(message) {
+  metaText.textContent = buildModelSummary(getActiveModelCard());
+  predText.textContent = message;
+  confText.textContent = "";
+  probTable.hidden = true;
+  probTable.innerHTML = "";
+}
+
+function showError(message) {
+  errorBox.hidden = false;
+  errorBox.textContent = translateErrorMessage(message);
+}
+
+function hideError() {
+  errorBox.hidden = true;
+  errorBox.textContent = "";
+}
+
+function releasePreviewObjectUrl() {
+  if (previewObjectUrl) {
+    URL.revokeObjectURL(previewObjectUrl);
+    previewObjectUrl = "";
+  }
 }
 
 if (selectBtn && imageInput) {
@@ -39,7 +119,7 @@ function updateSelectedModelLabel(card) {
   if (!selectedModelLabel || !card) return;
   const name = card.dataset.modelName || card.dataset.modelId || "-";
   const group = card.dataset.modelGroup || "";
-  selectedModelLabel.textContent = `${name}${group ? ` (${group})` : ""}`;
+  selectedModelLabel.textContent = `ค่าปัจจุบัน: ${name}${group ? ` • ${group}` : ""}`;
 }
 
 function setActiveModel(modelId) {
@@ -48,6 +128,7 @@ function setActiveModel(modelId) {
   modelCards.forEach((card) => {
     const isActive = card.dataset.modelId === modelId;
     card.classList.toggle("is-active", isActive);
+    card.setAttribute("aria-pressed", isActive ? "true" : "false");
     if (isActive) activeCard = card;
   });
 
@@ -86,15 +167,11 @@ function resetPreview() {
   previewHint.style.display = "block";
 }
 
-function clearResult() {
-  predText.textContent = "Upload an image to predict.";
-  confText.textContent = "";
-  probTable.hidden = true;
-}
-
 function highlightRecent(filename) {
   recentGrid.querySelectorAll(".recent-item").forEach((item) => {
-    item.classList.toggle("is-active", item.dataset.filename === filename);
+    const isActive = item.dataset.filename === filename;
+    item.classList.toggle("is-active", isActive);
+    item.setAttribute("aria-pressed", isActive ? "true" : "false");
   });
 }
 
@@ -104,7 +181,7 @@ function renderRecent(images) {
   if (!images || images.length === 0) {
     const empty = document.createElement("div");
     empty.className = "recent-empty";
-    empty.textContent = "No recent uploads yet";
+    empty.textContent = UI_TEXT.emptyRecent;
     recentGrid.appendChild(empty);
     return;
   }
@@ -119,6 +196,7 @@ function renderRecent(images) {
     btn.className = "recent-item";
     btn.dataset.filename = filename;
     btn.title = name;
+    btn.setAttribute("aria-pressed", "false");
 
     const img = document.createElement("img");
     img.src = url;
@@ -133,24 +211,26 @@ function renderRecent(images) {
     const deleteBtn = document.createElement("button");
     deleteBtn.type = "button";
     deleteBtn.className = "recent-delete";
-    deleteBtn.textContent = "Delete";
-    deleteBtn.title = `Delete ${name}`;
+    deleteBtn.textContent = "ลบ";
+    deleteBtn.title = `ลบ ${name}`;
     deleteBtn.addEventListener("click", async (e) => {
       e.preventDefault();
       e.stopPropagation();
+      if (!window.confirm(`ลบภาพ "${name}" ออกจากรายการล่าสุด?`)) return;
       await deleteRecentImage(filename);
     });
     btn.appendChild(deleteBtn);
 
     btn.addEventListener("click", () => {
+      hideError();
+      releasePreviewObjectUrl();
       selectedRecentUrl = url;
       selectedRecentFilename = filename;
       imageInput.value = "";
       setPreview(url);
+      updateFileStatus(`เลือกจากภาพล่าสุด: ${name}`);
       predictBtn.disabled = false;
-      predText.textContent = "Ready to predict (recent image).";
-      confText.textContent = "";
-      probTable.hidden = true;
+      setReadyState(UI_TEXT.readyRecent);
       highlightRecent(filename);
     });
 
@@ -172,14 +252,16 @@ async function loadRecentImages() {
 }
 
 imageInput.addEventListener("change", () => {
-  errorBox.hidden = true;
+  hideError();
 
   const file = imageInput.files?.[0];
   if (!file) {
     if (!selectedRecentUrl) {
       predictBtn.disabled = true;
+      releasePreviewObjectUrl();
       resetPreview();
-      clearResult();
+      updateFileStatus(UI_TEXT.idleFile);
+      setIdleResult();
     }
     return;
   }
@@ -187,40 +269,43 @@ imageInput.addEventListener("change", () => {
   selectedRecentUrl = "";
   selectedRecentFilename = "";
   highlightRecent("");
+  releasePreviewObjectUrl();
 
-  const url = URL.createObjectURL(file);
-  setPreview(url);
+  previewObjectUrl = URL.createObjectURL(file);
+  setPreview(previewObjectUrl);
 
+  updateFileStatus(`ไฟล์ที่เลือก: ${file.name}`);
   predictBtn.disabled = false;
-  predText.textContent = "Ready to predict.";
-  confText.textContent = "";
-  probTable.hidden = true;
+  setReadyState(UI_TEXT.readyUpload);
 });
 
 function renderProbs(probs) {
   probTable.innerHTML = "";
-  Object.entries(probs).forEach(([k, v]) => {
-    const row = document.createElement("div");
-    row.className = "prob-row";
+  Object.entries(probs)
+    .sort((a, b) => b[1] - a[1])
+    .forEach(([labelKey, value]) => {
+      const row = document.createElement("div");
+      row.className = "prob-row";
 
-    const name = document.createElement("div");
-    name.textContent = withThaiLabel(k);
+      const name = document.createElement("div");
+      name.className = "prob-name";
+      name.textContent = formatClassLabel(labelKey);
 
-    const bar = document.createElement("div");
-    bar.className = "bar";
-    const fill = document.createElement("div");
-    fill.style.width = `${Math.round(v * 100)}%`;
-    bar.appendChild(fill);
+      const bar = document.createElement("div");
+      bar.className = "bar";
+      const fill = document.createElement("div");
+      fill.style.width = `${Math.round(value * 100)}%`;
+      bar.appendChild(fill);
 
-    const pct = document.createElement("div");
-    pct.style.textAlign = "right";
-    pct.textContent = `${(v * 100).toFixed(2)}%`;
+      const pct = document.createElement("div");
+      pct.className = "prob-pct";
+      pct.textContent = `${(value * 100).toFixed(2)}%`;
 
-    row.appendChild(name);
-    row.appendChild(bar);
-    row.appendChild(pct);
-    probTable.appendChild(row);
-  });
+      row.appendChild(name);
+      row.appendChild(bar);
+      row.appendChild(pct);
+      probTable.appendChild(row);
+    });
   probTable.hidden = false;
 }
 
@@ -258,26 +343,28 @@ async function deleteRecentImage(filename) {
       if (!imageInput.files?.[0]) {
         predictBtn.disabled = true;
         resetPreview();
-        clearResult();
+        updateFileStatus(UI_TEXT.idleFile);
+        setIdleResult();
       }
     }
 
     renderRecent(out.images || []);
   } catch (err) {
-    errorBox.hidden = false;
-    errorBox.textContent = err.message || String(err);
+    showError(err.message || String(err));
   }
 }
 
 form.addEventListener("submit", async (e) => {
   e.preventDefault();
-  errorBox.hidden = true;
+  hideError();
 
   const data = await buildPredictPayload();
   if (!data) return;
 
   predictBtn.disabled = true;
-  predText.textContent = "Predicting...";
+  predictBtn.textContent = UI_TEXT.predicting;
+  metaText.textContent = buildModelSummary(getActiveModelCard());
+  predText.textContent = UI_TEXT.loading;
   confText.textContent = "";
   probTable.hidden = true;
 
@@ -287,9 +374,9 @@ form.addEventListener("submit", async (e) => {
 
     if (!out.ok) throw new Error(out.error || "Prediction failed");
 
-    metaText.textContent = `Model: ${out.model} (${out.model_group}) | expects_01: ${out.expects_01}`;
-    predText.textContent = `Prediction: ${withThaiLabel(out.pred_class)}`;
-    confText.textContent = `Confidence: ${(out.confidence * 100).toFixed(2)}%`;
+    metaText.textContent = `โมเดลที่ใช้: ${out.model} • ${out.model_group}`;
+    predText.textContent = `ผลคัดกรอง: ${formatClassLabel(out.pred_class)}`;
+    confText.textContent = `ความมั่นใจ: ${(out.confidence * 100).toFixed(2)}%`;
     renderProbs(out.probs);
 
     if (out.model_id) {
@@ -297,9 +384,13 @@ form.addEventListener("submit", async (e) => {
     }
 
     if (out.saved_image_url) {
+      releasePreviewObjectUrl();
       selectedRecentUrl = out.saved_image_url;
       selectedRecentFilename = out.saved_image_filename || "";
       setPreview(out.saved_image_url);
+      if (imageInput.files?.[0]) {
+        updateFileStatus(`ไฟล์ที่เลือก: ${imageInput.files[0].name}`);
+      }
     }
 
     if (out.recent_images) {
@@ -308,12 +399,14 @@ form.addEventListener("submit", async (e) => {
       await loadRecentImages();
     }
   } catch (err) {
-    errorBox.hidden = false;
-    errorBox.textContent = err.message || String(err);
-    clearResult();
+    showError(err.message || String(err));
+    setIdleResult();
   } finally {
     predictBtn.disabled = false;
+    predictBtn.textContent = UI_TEXT.predict;
   }
 });
 
+updateFileStatus(UI_TEXT.idleFile);
+setIdleResult();
 loadRecentImages();
